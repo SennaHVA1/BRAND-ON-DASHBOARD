@@ -78,19 +78,16 @@
 .app-title { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.8rem, 4vw, 2.6rem); letter-spacing: -0.02em; }
 .app-subtitle { color: var(--muted); margin-top: 6px; }
 
-/* Stats */
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 4px; margin-top: 32px; }
-.stat { background: #fff; border: 1px solid var(--line); padding: 22px 24px; }
-.stat-val { font-family: var(--font-display); font-weight: 700; font-size: clamp(1.5rem, 3vw, 2rem); letter-spacing: -0.02em; }
-.stat-lbl { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
-
 /* Toolbar */
-.toolbar { margin-top: 32px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.toolbar { margin-top: 28px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.toolbar-selects { display: flex; gap: 8px; }
+.toolbar-selects select { padding: 13px 12px; border: 1px solid var(--line-strong); background: #fff; font-size: 0.9rem; }
+.toolbar-selects select:focus { outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(0,34,80,0.08); }
 .search { position: relative; flex: 1; min-width: 240px; max-width: 460px; color: var(--muted); }
 .search svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); }
 .search input { width: 100%; padding: 13px 14px 13px 42px; border: 1px solid var(--line-strong); background: #fff; }
 .search input:focus { outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(0,34,80,0.08); }
-.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
 .tab { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border: 1px solid var(--line-strong); font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); transition: all 0.25s var(--ease); }
 .tab:hover { border-color: var(--navy); color: var(--navy); }
 .tab.active { background: var(--navy); border-color: var(--navy); color: #fff; }
@@ -98,14 +95,35 @@
 .tab.active .tab-count { background: rgba(255,255,255,0.18); }
 
 /* ============================================================
-   LEAD CARDS
+   LEADS — één compacte rij per bedrijf
    ============================================================ */
-.leads { margin-top: 24px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-.lead-card { background: #fff; border: 1px solid var(--line); padding: 22px 22px 18px; display: flex; flex-direction: column; gap: 16px; transition: box-shadow 0.3s, transform 0.3s var(--ease); }
-.lead-card:hover { box-shadow: 0 12px 30px rgba(0,34,80,0.08); transform: translateY(-2px); }
-.lead-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.lead-company { font-family: var(--font-display); font-size: 1.2rem; font-weight: 600; letter-spacing: -0.01em; }
-.lead-contact { font-size: 0.9rem; color: var(--muted); margin-top: 3px; }
+.leads { margin-top: 20px; display: grid; gap: 4px; }
+.lead-card {
+  background: #fff; border: 1px solid var(--line); padding: 14px 18px;
+  display: grid; grid-template-columns: minmax(0, 1.35fr) 172px minmax(0, 1fr) 210px; gap: 8px 24px; align-items: center;
+  transition: border-color 0.2s;
+}
+.lead-card:hover { border-color: var(--line-strong); }
+.lead-company { font-family: var(--font-display); font-size: 1.05rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.35; }
+.lead-company button { text-align: left; padding: 0; }
+.lead-company button:hover { color: var(--accent); text-decoration: underline; }
+.lead-contact { font-size: 0.86rem; color: var(--muted); }
+
+/* Demo + huidige site */
+.lead-links { display: grid; gap: 6px; }
+.link-pair { display: flex; gap: 4px; }
+.link-btn { flex: 1; display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 32px; padding: 4px 10px; border: 1px solid var(--line-strong); font-size: 0.86rem; font-weight: 500; line-height: 1.2; white-space: nowrap; transition: background 0.2s, border-color 0.2s; }
+.link-btn svg { flex-shrink: 0; }
+a.link-btn:hover { background: var(--tint); border-color: var(--navy); }
+.link-btn--demo { background: var(--navy); border-color: var(--navy); color: #fff; }
+a.link-btn--demo:hover { background: var(--navy-600); border-color: var(--navy-600); }
+.link-btn--add { border-style: dashed; color: var(--muted); }
+.link-btn--add:hover { border-color: var(--navy); color: var(--navy); }
+.link-btn--none { border-color: transparent; color: var(--muted); font-weight: 400; }
+
+/* Status, eigenaar, laatste actie */
+.lead-state { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.lead-state .badge { width: 100%; }
 
 /* Status badge = select */
 .badge {
@@ -125,7 +143,7 @@
 .badge--nietgeinteresseerd { color: #b5546e;        background-color: rgba(181,84,110,0.12); }
 
 /* Contact rows */
-.lead-contacts { display: grid; gap: 8px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 14px 0; }
+.lead-contacts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
 .lead-empty-row { font-size: 0.85rem; color: var(--muted); font-style: italic; }
 .c-row { display: flex; align-items: center; gap: 10px; }
 .c-icon { color: var(--muted); flex-shrink: 0; }
@@ -138,12 +156,8 @@
 .copy-btn.copied .ic-copy { display: none; }
 .copy-btn.copied .ic-check { display: block; }
 
-.lead-notes { font-size: 0.9rem; color: var(--muted); line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.lead-notes { font-size: 0.86rem; color: var(--muted); line-height: 1.45; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
-.lead-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; }
-.lead-value { font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; }
-.lead-foot-right { display: flex; align-items: center; gap: 14px; }
-.lead-date { font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); }
 .text-btn { font-family: var(--font-mono); font-size: 0.76rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--navy); border-bottom: 1px solid currentColor; padding-bottom: 2px; transition: opacity 0.2s; }
 .text-btn:hover { opacity: 0.6; }
 
@@ -154,6 +168,7 @@
 /* Empty state */
 .empty { text-align: center; padding: 80px 20px; color: var(--muted); }
 .empty .pwr { color: var(--line-strong); display: inline-block; }
+.empty .text-btn { margin-top: 16px; }
 .empty p { margin-top: 16px; font-family: var(--font-mono); font-size: 0.9rem; }
 
 /* ============================================================
@@ -176,13 +191,12 @@ body.modal-lock { overflow: hidden; }
 #deleteLeadBtn:hover { color: #fff; }
 
 /* ---------- Eigenaar (toegewezen aan) ---------- */
-.lead-meta-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.owner-chip { display: inline-flex; align-items: center; gap: 7px; font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); padding: 5px 10px; }
+.owner-chip { display: inline-flex; align-items: center; gap: 7px; font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .owner-chip .who-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); flex-shrink: 0; }
 .owner-chip.is-senna { color: var(--navy); } .owner-chip.is-senna .who-dot { background: #2f7bff; }
 .owner-chip.is-jaimy { color: var(--navy); } .owner-chip.is-jaimy .who-dot { background: #1f9d57; }
 
-.lead-foot-meta { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: 0.7rem; color: var(--muted); line-height: 1.45; }
+.lead-foot-meta { font-family: var(--font-mono); font-size: 0.7rem; color: var(--muted); line-height: 1.45; }
 
 /* ============================================================
    ACTIVITEITEN-TIJDLIJN (in de modal)
@@ -264,13 +278,19 @@ body.modal-lock { overflow: hidden; }
    RESPONSIVE
    ============================================================ */
 @media (max-width: 920px) {
-  .leads { grid-template-columns: repeat(2, 1fr); }
+  .lead-card { grid-template-columns: minmax(0, 1fr) 190px; align-items: start; }
 }
 @media (max-width: 600px) {
-  .leads { grid-template-columns: 1fr; }
+  .lead-card { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px; }
+  .lead-links { grid-template-columns: 1fr 1fr; }
+  .link-btn, .lead-links .copy-btn, .c-row .copy-btn { min-height: 40px; }
+  .copy-btn { width: 38px; }
+  .toolbar-selects select { flex: 1; min-width: 0; }
+  .tabs { flex-basis: auto; flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(-1 * clamp(16px, 4vw, 36px)); padding-inline: clamp(16px, 4vw, 36px); }
+  .tab { flex-shrink: 0; }
   .app-logo-tag { display: none; }
   .app-user { display: none; }
-  .toolbar { flex-direction: column; align-items: stretch; }
+  .toolbar { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
   .search { max-width: none; }
   .modal-actions-right { width: 100%; }
   .modal-actions-right .btn { flex: 1; }
@@ -298,7 +318,6 @@ body.modal-lock { overflow: hidden; }
   background: rgba(10, 17, 30, 0.94);
 }
 
-[data-theme="dark"] .stat,
 [data-theme="dark"] .lead-card,
 [data-theme="dark"] .modal-card,
 [data-theme="dark"] .modal-head,
@@ -309,6 +328,7 @@ body.modal-lock { overflow: hidden; }
 [data-theme="dark"] .tl-dot { color: var(--ink); }
 
 [data-theme="dark"] .search input,
+[data-theme="dark"] .toolbar-selects select,
 [data-theme="dark"] .action-bar select,
 [data-theme="dark"] .action-bar input,
 [data-theme="dark"] .field input,
@@ -348,8 +368,12 @@ body.modal-lock { overflow: hidden; }
 [data-theme="dark"] .tab:hover,
 [data-theme="dark"] .owner-chip.is-senna,
 [data-theme="dark"] .owner-chip.is-jaimy,
-[data-theme="dark"] .lead-value,
 [data-theme="dark"] .tl-actions button { color: var(--ink); }
+
+/* Linkknoppen */
+[data-theme="dark"] .link-btn--demo { background: var(--accent); border-color: var(--accent); }
+[data-theme="dark"] a.link-btn:hover { border-color: var(--ink); }
+[data-theme="dark"] .link-btn--add:hover { color: var(--ink); border-color: var(--ink); }
 
 /* Ghost buttons: donkerblauwe tekst → licht */
 [data-theme="dark"] .btn--ghost { --btn-fg: var(--ink); border-color: var(--line-strong); }

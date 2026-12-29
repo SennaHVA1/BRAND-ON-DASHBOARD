@@ -70,9 +70,14 @@ const ACT_ICON = {
   demo_gemaakt: '<rect x="2" y="3" width="20" height="14" rx="1"/><path d="M8 21h8M12 17v4"/>'
 };
 
+/* Statussen waar niets meer mee hoeft; die staan niet onder "Open leads" */
+const CLOSED = ["klant", "verloren", "nietgeinteresseerd"];
+
 /* ---------- State ---------- */
 let leads = [];
-let activeFilter = "alles";
+let activeFilter = "open";
+let ownerFilter = "";
+let sortBy = "recent";
 let searchTerm = "";
 let unsubscribe = null;
 let openLeadId = null;   // id van lead die in de modal bewerkt wordt
@@ -88,7 +93,6 @@ const $ = (id) => document.getElementById(id);
 const appLoading = $("appLoading");
 const appMain = $("appMain");
 const appUser = $("appUser");
-const statsEl = $("stats");
 const tabsEl = $("tabs");
 const leadsEl = $("leads");
 const emptyState = $("emptyState");
@@ -177,7 +181,6 @@ function startLeadsListener() {
    RENDER
    =================================================================== */
 function render() {
-  renderStats();
   renderTabs();
   renderLeads();
   // Tijdlijn live bijwerken als de modal openstaat
@@ -187,39 +190,38 @@ function render() {
   }
 }
 
-function renderStats() {
-  const cards = [{ label: "Totaal leads", value: leads.length }]
-    .concat(STATUSES.map((s) => ({
-      label: s.label,
-      value: leads.filter((l) => l.status === s.key).length
-    })));
-  statsEl.innerHTML = cards.map((c) => `
-    <div class="stat">
-      <div class="stat-val">${c.value}</div>
-      <div class="stat-lbl">${c.label}</div>
-    </div>`).join("");
+function inTab(l, key) {
+  const status = l.status || "nieuw";
+  if (key === "alles") return true;
+  if (key === "open") return !CLOSED.includes(status);
+  return status === key;
+}
+function matchesOwner(l) {
+  if (!ownerFilter) return true;
+  return ownerFilter === "geen" ? !l.owner : l.owner === ownerFilter;
+}
+function matchesSearch(l) {
+  const term = searchTerm.toLowerCase().trim();
+  if (!term) return true;
+  return [l.company, l.contactName, l.email, l.phone, l.website, demoLink(l), l.notes, ownerName(l.owner)]
+    .filter(Boolean).join(" ").toLowerCase().includes(term);
 }
 
 function renderTabs() {
-  const all = [{ key: "alles", label: "Alles", count: leads.length }]
-    .concat(STATUSES.map((s) => ({
-      key: s.key, label: s.label,
-      count: leads.filter((l) => l.status === s.key).length
-    })));
+  const mine = leads.filter(matchesOwner);
+  const all = [{ key: "open", label: "Open leads" }, { key: "alles", label: "Alles" }, ...STATUSES];
   tabsEl.innerHTML = all.map((t) => `
-    <button class="tab ${activeFilter === t.key ? "active" : ""}" data-tab="${t.key}" role="tab">
-      ${t.label}<span class="tab-count">${t.count}</span>
+    <button type="button" class="tab ${activeFilter === t.key ? "active" : ""}" data-tab="${t.key}" aria-pressed="${activeFilter === t.key}">
+      ${t.label}<span class="tab-count">${mine.filter((l) => inTab(l, t.key)).length}</span>
     </button>`).join("");
 }
 
 function filteredLeads() {
-  const term = searchTerm.toLowerCase().trim();
-  return leads.filter((l) => {
-    if (activeFilter !== "alles" && l.status !== activeFilter) return false;
-    if (!term) return true;
-    return [l.company, l.contactName, l.email, l.phone, l.website, l.notes, ownerName(l.owner)]
-      .filter(Boolean).join(" ").toLowerCase().includes(term);
-  });
+  const list = leads.filter((l) => inTab(l, activeFilter) && matchesOwner(l) && matchesSearch(l));
+  // leads komen al binnen op 'laatst bijgewerkt'
+  if (sortBy === "oud") list.reverse();
+  if (sortBy === "naam") list.sort((a, b) => (a.company || "").localeCompare(b.company || "", "nl"));
+  return list;
 }
 
 function renderLeads() {
@@ -227,6 +229,8 @@ function renderLeads() {
   if (!list.length) {
     leadsEl.innerHTML = "";
     emptyState.hidden = false;
+    // Staat de gezochte lead onder een andere status of eigenaar? Bied dat aan.
+    $("emptyShowAll").hidden = !(searchTerm.trim() && leads.some(matchesSearch));
     emptyText.textContent = leads.length
       ? "Geen leads gevonden voor deze filter of zoekopdracht."
       : "Nog geen leads. Voeg je eerste lead toe.";
@@ -245,61 +249,75 @@ function lastActivity(l) {
 
 function leadCard(l) {
   const status = l.status || "nieuw";
-  const contact = [
-    contactRow("email", "E-mail", l.email, "mailto:" + (l.email || "")),
-    contactRow("phone", "Telefoon", l.phone, "tel:" + ((l.phone || "").replace(/\s/g, ""))),
-    contactRow("website", "Website", l.website, websiteHref(l.website))
-  ].filter(Boolean).join("");
-
-  const owner = l.owner
-    ? `<span class="owner-chip is-${l.owner}"><span class="who-dot"></span>${esc(ownerName(l.owner))}</span>`
-    : `<span class="owner-chip is-none"><span class="who-dot"></span>Niet toegewezen</span>`;
   const la = lastActivity(l);
-  const footMeta = la
-    ? `${ACT_LABEL[la.type] || "Activiteit"} · ${esc(la.by || "")} · ${fmtDateTime(la.at)}`
-    : (l.updatedAt ? "Bijgewerkt · " + fmtDateTime(l.updatedAt) : "");
+  const meta = la
+    ? `${ACT_LABEL[la.type] || "Activiteit"} · ${esc(la.by || "")} · ${fmtDate(la.at)}`
+    : (l.updatedAt ? "Bijgewerkt · " + fmtDate(l.updatedAt) : "");
+  const contact = [
+    contactRow("phone", "telefoonnummer", l.phone, "tel:" + String(l.phone || "").replace(/[^\d+]/g, "")),
+    contactRow("email", "e-mailadres", l.email, "mailto:" + (l.email || ""))
+  ].join("");
+  const notes = notesWithoutDemo(l);
 
   return `
-  <article class="lead-card" data-id="${l.id}">
-    <div class="lead-top">
-      <div>
-        <h3 class="lead-company">${esc(l.company || "Naamloos")}</h3>
-        ${l.contactName ? `<div class="lead-contact">${esc(l.contactName)}</div>` : ""}
-      </div>
-      <select class="badge badge--${status}" data-status-select aria-label="Status wijzigen">
+  <article class="lead-card" data-id="${esc(l.id)}">
+    <div class="lead-main">
+      <h3 class="lead-company"><button type="button" data-edit>${esc(l.company || "Naamloos")}</button></h3>
+      ${l.contactName ? `<div class="lead-contact">${esc(l.contactName)}</div>` : ""}
+      ${notes ? `<p class="lead-notes" title="${esc(notes)}">${esc(notes)}</p>` : ""}
+    </div>
+
+    <div class="lead-links">${demoButton(l)}${siteButton(l)}</div>
+
+    <div class="lead-contacts">${contact || `<span class="lead-empty-row">Geen contactgegevens</span>`}</div>
+
+    <div class="lead-state">
+      <select class="badge badge--${esc(status)}" data-status-select aria-label="Status wijzigen">
         ${STATUSES.map((s) => `<option value="${s.key}" ${s.key === status ? "selected" : ""}>${s.label}</option>`).join("")}
       </select>
-    </div>
-
-    <div class="lead-meta-row">${owner}</div>
-
-    <div class="lead-contacts">${contact || `<div class="lead-empty-row">Geen contactgegevens</div>`}</div>
-
-    ${l.notes ? `<p class="lead-notes">${esc(l.notes)}</p>` : ""}
-
-    <div class="lead-foot">
-      <span class="lead-foot-meta">${footMeta}</span>
-      <button class="text-btn" data-edit aria-label="Openen">Openen</button>
+      <span class="owner-chip is-${esc(l.owner || "none")}"><span class="who-dot"></span>${esc(ownerName(l.owner) || "Niet toegewezen")}</span>
+      <span class="lead-foot-meta">${meta}</span>
     </div>
   </article>`;
+}
+
+const LINK_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>';
+
+function demoButton(l) {
+  const url = findUrl(demoLink(l));
+  if (!url) return `<button type="button" class="link-btn link-btn--add" data-add-demo>+ Demo-link</button>`;
+  return `<span class="link-pair">
+    <a class="link-btn link-btn--demo" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(cleanWebsite(url))}">Demo ${LINK_ICON}</a>
+    ${copyButton(url, "demo-link")}
+  </span>`;
+}
+function siteButton(l) {
+  const url = findUrl(l.website);
+  if (!url) return `<span class="link-btn link-btn--none">Geen website</span>`;
+  return `<span class="link-pair">
+    <a class="link-btn" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(cleanWebsite(url))}">${/^geen\b/i.test(l.website.trim()) ? "Geen site, link" : "Huidige site"} ${LINK_ICON}</a>
+    ${copyButton(url, "website")}
+  </span>`;
+}
+
+function copyButton(value, label) {
+  return `<button type="button" class="copy-btn" data-copy="${esc(value)}" title="Kopieer ${label}" aria-label="Kopieer ${label}">
+        <svg class="ic-copy" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="1.5"/><path d="M5 15V4a1 1 0 0 1 1-1h11"/></svg>
+        <svg class="ic-check" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9 17.5 20 6.5"/></svg>
+      </button>`;
 }
 
 function contactRow(type, label, value, href) {
   if (!value) return "";
   const icons = {
     email: '<path d="M3 7l9 6 9-6"/><rect x="3" y="5" width="18" height="14" rx="1"/>',
-    phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
-    website: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18z"/>'
+    phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>'
   };
-  const display = type === "website" ? cleanWebsite(value) : value;
   return `
     <div class="c-row">
-      <svg class="c-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${icons[type]}</svg>
-      <a class="c-value" href="${esc(href)}" ${type === "website" ? 'target="_blank" rel="noopener"' : ""}>${esc(display)}</a>
-      <button class="copy-btn" data-copy="${esc(value)}" title="Kopieer ${label.toLowerCase()}" aria-label="Kopieer ${label.toLowerCase()}">
-        <svg class="ic-copy" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="1.5"/><path d="M5 15V4a1 1 0 0 1 1-1h11"/></svg>
-        <svg class="ic-check" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9 17.5 20 6.5"/></svg>
-      </button>
+      <svg class="c-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[type]}</svg>
+      <a class="c-value" href="${esc(href)}" title="${esc(value)}">${esc(value)}</a>
+      ${copyButton(value, label)}
     </div>`;
 }
 
@@ -343,6 +361,25 @@ tabsEl.addEventListener("click", (e) => {
   renderLeads();
 });
 
+$("ownerFilter").innerHTML = `<option value="">Iedereen</option>` +
+  TEAM.map((t) => `<option value="${t.id}">${t.name}</option>`).join("") +
+  `<option value="geen">Niet toegewezen</option>`;
+$("ownerFilter").addEventListener("change", (e) => {
+  ownerFilter = e.target.value;
+  renderTabs();
+  renderLeads();
+});
+$("sortSelect").addEventListener("change", (e) => {
+  sortBy = e.target.value;
+  renderLeads();
+});
+$("emptyShowAll").addEventListener("click", () => {
+  activeFilter = "alles";
+  ownerFilter = $("ownerFilter").value = "";
+  renderTabs();
+  renderLeads();
+});
+
 searchInput.addEventListener("input", (e) => {
   searchTerm = e.target.value;
   renderLeads();
@@ -352,10 +389,10 @@ leadsEl.addEventListener("click", (e) => {
   const copyBtn = e.target.closest("[data-copy]");
   if (copyBtn) { copyValue(copyBtn); return; }
 
-  const editBtn = e.target.closest("[data-edit]");
+  const editBtn = e.target.closest("[data-edit], [data-add-demo]");
   if (editBtn) {
     const id = editBtn.closest(".lead-card").dataset.id;
-    openModal(leads.find((l) => l.id === id));
+    openModal(leads.find((l) => l.id === id), editBtn.matches("[data-add-demo]") ? "f-demo" : "f-company");
   }
 });
 
@@ -411,7 +448,7 @@ async function copyValue(btn) {
   $("actType").innerHTML = ACTION_TYPES.map((a) => `<option value="${a.key}">${a.label}</option>`).join("");
 })();
 
-function openModal(lead) {
+function openModal(lead, focusId = "f-company") {
   const editing = !!lead;
   openLeadId = editing ? lead.id : null;
   modalTitle.textContent = editing ? (lead.company || "Lead bewerken") : "Nieuwe lead";
@@ -420,6 +457,7 @@ function openModal(lead) {
   $("f-contact").value = editing ? (lead.contactName || "") : "";
   $("f-email").value = editing ? (lead.email || "") : "";
   $("f-phone").value = editing ? (lead.phone || "") : "";
+  $("f-demo").value = editing ? demoLink(lead) : "";
   $("f-website").value = editing ? (lead.website || "") : "";
   $("f-notes").value = editing ? (lead.notes || "") : "";
   $("f-status").value = editing ? (lead.status || "nieuw") : "nieuw";
@@ -432,7 +470,7 @@ function openModal(lead) {
 
   modal.hidden = false;
   document.body.classList.add("modal-lock");
-  setTimeout(() => $("f-company").focus(), 50);
+  setTimeout(() => $(focusId).focus(), 50);
 }
 
 function closeModal() {
@@ -472,6 +510,7 @@ leadForm.addEventListener("submit", async (e) => {
     contactName: $("f-contact").value.trim(),
     email: $("f-email").value.trim(),
     phone: $("f-phone").value.trim(),
+    demoUrl: $("f-demo").value.trim(),
     website: $("f-website").value.trim(),
     notes: $("f-notes").value.trim(),
     status: $("f-status").value,
@@ -490,6 +529,7 @@ leadForm.addEventListener("submit", async (e) => {
       await updateDoc(doc(db, "leads", id), payload);
       showToast("Opgeslagen.");
     } else {
+      if (!fields.demoUrl) delete fields.demoUrl; // dan telt een demo-link in de notitie nog mee
       await addDoc(collection(db, "leads"), {
         ...fields,
         createdAt: serverTimestamp(),
@@ -519,8 +559,9 @@ function changeActivities(oldL, neu) {
   }
   const fieldMap = { company: "bedrijfsnaam", contactName: "contactpersoon", email: "e-mail", phone: "telefoon", website: "website", notes: "notitie" };
   const changed = Object.keys(fieldMap).filter((k) => (oldL[k] || "") !== (neu[k] || ""));
+  if (demoLink(oldL) !== neu.demoUrl) changed.push("demoUrl");
   if (changed.length) {
-    acts.push(mkActivity("bewerkt", "Gewijzigd: " + changed.map((k) => fieldMap[k]).join(", ")));
+    acts.push(mkActivity("bewerkt", "Gewijzigd: " + changed.map((k) => k === "demoUrl" ? "demo-link" : fieldMap[k]).join(", ")));
   }
   return acts;
 }
@@ -638,9 +679,32 @@ function esc(str) {
   }[c]));
 }
 function cleanWebsite(url) { return String(url).replace(/^https?:\/\//i, "").replace(/\/$/, ""); }
-function websiteHref(url) {
-  if (!url) return "#";
-  return /^https?:\/\//i.test(url) ? url : "https://" + url;
+/* Haalt een bruikbaar webadres uit een veld, ook als er tekst omheen staat
+   ("geen website https://maps..."). Geeft "" als er geen adres in staat. */
+function findUrl(value) {
+  const text = String(value || "").trim();
+  const full = text.match(/https?:\/\/\S+/i);
+  if (full) return full[0];
+  const bare = text.match(/(?:^|\s)((?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#]\S*)?)/i);
+  return bare ? "https://" + bare[1] : "";
+}
+/* Demo-link van een lead. Leads van voor het aparte veld hebben de link in de
+   notitie staan; die gebruiken we zolang demoUrl nog nooit is opgeslagen. */
+const DEMO_IN_NOTES = /(?:https?:\/\/)?demo\.brand-on\.org\/[^\s,;)]*/i;
+function demoLink(l) {
+  if (typeof l.demoUrl === "string") return l.demoUrl;
+  const m = String(l.notes || "").match(DEMO_IN_NOTES);
+  return m ? m[0].replace(/\.$/, "") : "";
+}
+/* Notitie voor in de lijst, zonder de demo-link die al als knop zichtbaar is. */
+function notesWithoutDemo(l) {
+  return String(l.notes || "")
+    .replace(new RegExp("(?:demo(?:[- ]?(?:link|website|site))?\\s*:\\s*)?" + DEMO_IN_NOTES.source, "i"), "")
+    .replace(/^[\s.,;|·-]+/, "").trim();
+}
+function fmtDate(val) {
+  const d = typeof val === "number" ? new Date(val) : (val && val.toDate ? val.toDate() : null);
+  return d ? d.toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" }) : "";
 }
 function fmtDateTime(val) {
   let d;

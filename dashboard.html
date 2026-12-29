@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/style.css">
-  <link rel="stylesheet" href="assets/css/dashboard.css">
+  <link rel="stylesheet" href="assets/css/dashboard.css?v=2">
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
 </head>
 <body class="app-body">
@@ -54,15 +54,21 @@
       </div>
     </section>
 
-    <section class="stats" id="stats"></section>
-
     <!-- Toolbar -->
     <section class="toolbar">
       <div class="search">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
         <input type="search" id="searchInput" placeholder="Zoek op bedrijf, naam, e-mail of website…" autocomplete="off">
       </div>
-      <div class="tabs" id="tabs" role="tablist"></div>
+      <div class="toolbar-selects">
+        <select id="ownerFilter" aria-label="Filter op eigenaar"></select>
+        <select id="sortSelect" aria-label="Sorteren">
+          <option value="recent">Laatst bijgewerkt</option>
+          <option value="oud">Langst niet bijgewerkt</option>
+          <option value="naam">Bedrijfsnaam A-Z</option>
+        </select>
+      </div>
+      <div class="tabs" id="tabs" role="group" aria-label="Filter op status"></div>
     </section>
 
     <!-- Leads -->
@@ -70,6 +76,7 @@
     <div class="empty" id="emptyState" hidden>
       <span class="pwr" aria-hidden="true"><svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M12 2.5v8.5"/><path d="M6.8 5.8a8 8 0 1 0 10.4 0"/></svg></span>
       <p id="emptyText">Nog geen leads. Voeg je eerste lead toe.</p>
+      <button type="button" class="text-btn" id="emptyShowAll" hidden>Zoek in alle leads</button>
     </div>
 
   </main>
@@ -116,9 +123,15 @@
             <input type="tel" id="f-phone">
           </div>
         </div>
-        <div class="field">
-          <label for="f-website">Huidige website <span class="opt">(bv. verouderde site)</span></label>
-          <input type="text" id="f-website" placeholder="www.voorbeeld.nl">
+        <div class="field-row">
+          <div class="field">
+            <label for="f-demo">Demo-link</label>
+            <input type="text" id="f-demo" inputmode="url" placeholder="demo.brand-on.org/bedrijf">
+          </div>
+          <div class="field">
+            <label for="f-website">Huidige website</label>
+            <input type="text" id="f-website" inputmode="url" placeholder="www.voorbeeld.nl">
+          </div>
         </div>
         <div class="field">
           <label for="f-notes">Omschrijving / notitie</label>
@@ -232,6 +245,6 @@
     });
   }
   </script>
-  <script type="module" src="dashboard.js"></script>
+  <script type="module" src="dashboard.js?v=2"></script>
 </body>
 </html>
